@@ -1,0 +1,1940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude + Figma Plugin API 实战指南</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  /* Memoir Light Theme */
+  --bg: #f4f2f0;
+  --bg-elevated: #ffffff;
+  --bg-card: #ebe8e5;
+  --bg-card-hover: #e2dedb;
+  --bg-subtle: #f9f8f7;
+  --border: #d8d4d0;
+  --border-subtle: #e8e4e0;
+  --text-primary: #1a1a1a;
+  --text-secondary: #5c5c5c;
+  --text-tertiary: #8c8c8c;
+  --text-muted: #a8a8a8;
+  --accent: #0066ff;
+  --accent-dim: rgba(0, 102, 255, 0.08);
+  --accent-glow: rgba(0, 102, 255, 0.15);
+  --green: #059669;
+  --green-dim: rgba(5, 150, 105, 0.08);
+  --yellow: #d97706;
+  --yellow-dim: rgba(217, 119, 6, 0.08);
+  --red: #dc2626;
+  --red-dim: rgba(220, 38, 38, 0.08);
+  --blue: #2563eb;
+  --blue-dim: rgba(37, 99, 235, 0.08);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow-lg: 0 4px 12px rgba(0,0,0,0.08);
+  --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  --font-sans: "Manrope", "PingFang SC", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: "SF Mono", "Fira Code", "JetBrains Mono", ui-monospace, monospace;
+  --sidebar-w: 240px;
+  --nav-h: 64px;
+}
+
+html { scroll-behavior: smooth; font-size: 16px; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text-primary);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.01em;
+}
+::selection { background: var(--accent-dim); color: var(--accent); }
+a { color: var(--accent); text-decoration: none; transition: all var(--transition); }
+a:hover { opacity: 0.75; }
+
+/* ===== Progress Bar ===== */
+.progress-bar {
+  position: fixed; top: 0; left: 0; height: 3px; z-index: 200;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+
+/* ===== Nav ===== */
+.nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: rgba(244, 242, 240, 0.85);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border-bottom: 1px solid var(--border-subtle);
+  height: var(--nav-h);
+}
+.nav-inner {
+  max-width: 1200px; margin: 0 auto; padding: 0 36px;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 100%;
+}
+.nav-logo {
+  display: flex; align-items: center; gap: 10px;
+  font-weight: 700; font-size: 16px; letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+.nav-logo svg { width: 24px; height: 24px; stroke-width: 2.5; }
+.mobile-menu-btn {
+  display: none; background: var(--bg-card); border: none; border-radius: var(--radius-sm);
+  color: var(--text-secondary); padding: 8px 10px; cursor: pointer;
+  transition: all var(--transition);
+}
+.mobile-menu-btn:hover { background: var(--bg-card-hover); }
+.mobile-menu-btn svg { width: 20px; height: 20px; display: block; }
+
+/* ===== Doc Layout ===== */
+.doc-layout {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr;
+  max-width: 1200px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding-top: var(--nav-h);
+}
+
+/* ===== Sidebar ===== */
+.sidebar {
+  position: sticky; top: var(--nav-h);
+  height: calc(100vh - var(--nav-h));
+  overflow-y: auto; overflow-x: hidden;
+  padding: 32px 16px 32px 36px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+.sidebar-part {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--text-muted);
+  padding: 24px 12px 10px; margin-top: 8px;
+}
+.sidebar-part:first-child { padding-top: 0; margin-top: 0; }
+.sidebar-link {
+  display: block; padding: 6px 12px; margin: 2px 0;
+  font-size: 14px; font-weight: 500; color: var(--text-tertiary);
+  border-radius: var(--radius-sm);
+  transition: all var(--transition);
+  line-height: 1.5;
+  text-decoration: none;
+}
+.sidebar-link:hover { color: var(--text-primary); background: var(--bg-card); opacity: 1; }
+.sidebar-link.active {
+  color: var(--text-primary); font-weight: 600;
+  background: var(--bg-card);
+}
+.sidebar-link.sub { padding-left: 24px; font-size: 13px; }
+
+/* ===== Main Content ===== */
+.main-content {
+  padding: 48px 64px 100px 48px;
+  max-width: 780px;
+  min-width: 0;
+}
+
+/* ===== Doc Header ===== */
+.doc-header { margin-bottom: 64px; padding-bottom: 40px; border-bottom: 1px solid var(--border-subtle); }
+.doc-header h1 {
+  font-size: 42px; font-weight: 700; letter-spacing: -0.04em;
+  line-height: 1.15; margin-bottom: 16px;
+}
+.doc-header .subtitle { font-size: 17px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 20px; }
+.doc-header .meta { font-size: 14px; color: var(--text-muted); display: flex; gap: 20px; flex-wrap: wrap; }
+.doc-header .meta span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ===== Chapter ===== */
+.chapter { padding: 56px 0; border-bottom: 1px solid var(--border-subtle); }
+.chapter:last-child { border-bottom: none; }
+.chapter-num { font-size: 13px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 8px; }
+.chapter-title { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.25; margin-bottom: 24px; }
+
+/* ===== Prose ===== */
+.prose h3 { font-size: 20px; font-weight: 700; margin: 36px 0 14px; letter-spacing: -0.02em; }
+.prose h4 { font-size: 16px; font-weight: 600; margin: 24px 0 10px; color: var(--text-primary); }
+.prose p { font-size: 16px; color: var(--text-secondary); line-height: 1.75; margin-bottom: 16px; }
+.prose ul, .prose ol { margin: 12px 0 20px 24px; }
+.prose li { font-size: 15px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 8px; }
+.prose li strong { color: var(--text-primary); font-weight: 600; }
+.prose blockquote {
+  border-left: 3px solid var(--text-muted);
+  padding: 16px 20px; margin: 20px 0;
+  background: var(--bg-card); border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  font-size: 15px; color: var(--text-secondary); line-height: 1.7;
+}
+.prose hr { border: none; border-top: 1px solid var(--border-subtle); margin: 36px 0; }
+
+/* ===== Code Block ===== */
+.code-block {
+  position: relative; background: #1e1e1e;
+  border-radius: var(--radius-md);
+  margin: 20px 0; overflow: hidden;
+  box-shadow: var(--shadow-lg);
+}
+.code-block-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.03);
+}
+.code-block-lang { font-size: 11px; color: rgba(255,255,255,0.5); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; }
+.copy-btn {
+  background: rgba(255,255,255,0.08); border: none; border-radius: 6px;
+  color: rgba(255,255,255,0.6); font-size: 12px; padding: 5px 12px;
+  cursor: pointer; font-family: var(--font-sans); transition: all var(--transition);
+  font-weight: 500;
+}
+.copy-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
+.copy-btn.copied { background: var(--green); color: #fff; }
+.code-block pre {
+  padding: 16px 18px; overflow-x: auto; font-size: 13px;
+  font-family: var(--font-mono); line-height: 1.7; color: #d4d4d4;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.15) transparent;
+}
+
+/* ===== Tables ===== */
+.comp-table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+.comp-table th {
+  text-align: left; padding: 12px 16px; font-weight: 600; font-size: 12px;
+  color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;
+  border-bottom: 2px solid var(--border); background: transparent;
+}
+.comp-table td {
+  padding: 14px 16px; border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary); vertical-align: top; line-height: 1.6;
+}
+.comp-table td:first-child { color: var(--text-primary); font-weight: 600; }
+.comp-table tr:hover td { background: var(--bg-card); }
+.table-wrap { overflow-x: auto; margin: 20px 0; border-radius: var(--radius-md); background: var(--bg-elevated); border: 1px solid var(--border-subtle); }
+.table-wrap .comp-table { margin: 0; }
+
+/* ===== Callout ===== */
+.callout {
+  padding: 18px 20px; border-radius: var(--radius-md); margin: 24px 0;
+  font-size: 15px; line-height: 1.7; display: flex; gap: 14px;
+  background: var(--bg-card);
+}
+.callout svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; }
+.callout.purple { background: var(--accent-dim); color: var(--text-secondary); }
+.callout.purple svg { color: var(--accent); }
+.callout.green { background: var(--green-dim); color: var(--text-secondary); }
+.callout.green svg { color: var(--green); }
+.callout.yellow { background: var(--yellow-dim); color: var(--text-secondary); }
+.callout.yellow svg { color: var(--yellow); }
+.callout.blue { background: var(--blue-dim); color: var(--text-secondary); }
+.callout.blue svg { color: var(--blue); }
+
+/* ===== Tags ===== */
+.tag {
+  display: inline-block; padding: 4px 12px; border-radius: var(--radius-sm);
+  font-size: 12px; font-weight: 600;
+}
+.tag.easy { background: var(--green-dim); color: var(--green); }
+.tag.medium { background: var(--yellow-dim); color: var(--yellow); }
+.tag.hard { background: var(--red-dim); color: var(--red); }
+
+/* ===== Tabs ===== */
+.tabs {
+  display: flex; gap: 4px; padding: 4px; border-radius: var(--radius-md);
+  background: var(--bg-card);
+  margin: 24px 0 20px; overflow-x: auto;
+}
+.tab-btn {
+  padding: 10px 18px; border-radius: var(--radius-sm);
+  font-size: 14px; font-weight: 600; color: var(--text-tertiary);
+  background: none; border: none; cursor: pointer;
+  font-family: var(--font-sans); transition: all var(--transition);
+  white-space: nowrap;
+}
+.tab-btn:hover { color: var(--text-primary); }
+.tab-btn.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: var(--shadow-card); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ===== FAQ Accordion ===== */
+.faq-item { border-bottom: 1px solid var(--border-subtle); }
+.faq-q {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 0; cursor: pointer; width: 100%;
+  background: none; border: none; color: var(--text-primary);
+  font-size: 16px; font-weight: 600; text-align: left;
+  font-family: var(--font-sans); transition: color var(--transition);
+}
+.faq-q:hover { color: var(--accent); }
+.faq-q svg { width: 20px; height: 20px; color: var(--text-muted); transition: transform var(--transition); flex-shrink: 0; margin-left: 16px; }
+.faq-item.open .faq-q svg { transform: rotate(180deg); }
+.faq-a { max-height: 0; overflow: hidden; transition: max-height 0.35s ease; }
+.faq-item.open .faq-a { max-height: 2000px; }
+.faq-a-inner { padding: 0 0 24px; }
+
+/* ===== Back to Top ===== */
+.back-to-top {
+  position: fixed; bottom: 32px; right: 32px; z-index: 90;
+  width: 44px; height: 44px; border-radius: var(--radius-md);
+  background: var(--text-primary); border: none;
+  color: var(--bg); cursor: pointer;
+  display: none; align-items: center; justify-content: center;
+  transition: all var(--transition);
+  box-shadow: var(--shadow-lg);
+}
+.back-to-top:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.15); }
+.back-to-top.show { display: flex; }
+.back-to-top svg { width: 20px; height: 20px; }
+
+/* ===== Footer ===== */
+.footer {
+  grid-column: 1 / -1;
+  padding: 40px 48px; text-align: center;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 14px; color: var(--text-muted);
+  background: var(--bg-subtle);
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 900px) {
+  .doc-layout { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed; left: -280px; top: calc(var(--nav-h) + 2px);
+    width: 280px; height: calc(100vh - var(--nav-h) - 2px);
+    background: var(--bg); z-index: 90;
+    border-right: 1px solid var(--border);
+    transition: left 0.3s ease;
+    padding: 24px;
+  }
+  .sidebar.open { left: 0; }
+  .sidebar-overlay {
+    display: none; position: fixed; inset: 0;
+    top: calc(var(--nav-h) + 2px);
+    background: rgba(0,0,0,0.5); z-index: 80;
+  }
+  .sidebar.open ~ .sidebar-overlay, .sidebar-overlay.open { display: block; }
+  .mobile-menu-btn { display: block; }
+  .main-content { padding: 24px 20px 60px; }
+  .comp-table { font-size: 12px; }
+  .comp-table th, .comp-table td { padding: 8px 10px; }
+  .doc-header h1 { font-size: 26px; }
+  .chapter-title { font-size: 20px; }
+}
+
+/* ===== Decision Tree (Flowchart Style) ===== */
+.decision-tree {
+  margin: 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.flow-question {
+  background: var(--bg-elevated);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  position: relative;
+  margin-bottom: 0;
+}
+.flow-question::before {
+  content: "❓";
+  margin-right: 8px;
+}
+.flow-branches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+  position: relative;
+}
+.flow-branches::before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  width: 2px;
+  height: 16px;
+  background: var(--border);
+}
+.flow-branch {
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  position: relative;
+}
+.flow-branch::before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  width: 2px;
+  height: 16px;
+  background: var(--border);
+}
+.flow-branch.yes {
+  border-left: 4px solid var(--green);
+}
+.flow-branch.no {
+  border-left: 4px solid var(--red);
+}
+.flow-branch-label {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.flow-branch.yes .flow-branch-label { color: var(--green); }
+.flow-branch.no .flow-branch-label { color: var(--red); }
+.flow-sub-question {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 10px;
+}
+.flow-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 500;
+  margin-top: 8px;
+}
+.flow-result.go {
+  background: var(--green-dim);
+  color: var(--green);
+}
+.flow-result.split {
+  background: var(--yellow-dim);
+  color: var(--yellow);
+}
+.flow-result.manual {
+  background: var(--red-dim);
+  color: var(--red);
+}
+.flow-result-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+.flow-connector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0;
+  color: var(--text-muted);
+  font-size: 18px;
+}
+.flow-sub-item {
+  padding: 8px 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.flow-sub-item:last-child { border-bottom: none; }
+.flow-sub-item strong { color: var(--text-primary); }
+
+/* 简化版决策列表 */
+.decision-list {
+  margin: 20px 0;
+}
+.decision-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 20px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  margin-bottom: 12px;
+  transition: all var(--transition);
+}
+.decision-item:hover {
+  border-color: var(--border);
+  box-shadow: var(--shadow-card);
+}
+.decision-condition {
+  font-size: 15px;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.decision-arrow {
+  color: var(--text-muted);
+  font-size: 20px;
+}
+.decision-action {
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.decision-action.go {
+  background: var(--green-dim);
+  color: var(--green);
+}
+.decision-action.split {
+  background: var(--yellow-dim);
+  color: var(--yellow);
+}
+.decision-action.manual {
+  background: var(--red-dim);
+  color: var(--red);
+}
+</style>
+</head>
+<body>
+
+<!-- Progress Bar -->
+<div class="progress-bar" id="progressBar" style="width:0%"></div>
+
+<!-- Nav -->
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      AI 组件工坊
+    </div>
+    <button class="mobile-menu-btn" onclick="toggleSidebar()" aria-label="菜单">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<!-- Doc Layout -->
+<div class="doc-layout">
+
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-part">Part A · 实战教程</div>
+  <a href="#ch1" class="sidebar-link">概述</a>
+  <a href="#ch2" class="sidebar-link">适合谁</a>
+  <a href="#ch3" class="sidebar-link">前置准备</a>
+  <a href="#ch4" class="sidebar-link">核心工作流</a>
+  <a href="#ch5" class="sidebar-link">高效协作原则</a>
+  <a href="#ch6" class="sidebar-link">Prompt 模板库</a>
+  <a href="#ch7" class="sidebar-link">实战场景</a>
+  <a href="#ch8" class="sidebar-link">常见问题排查</a>
+  <a href="#ch9" class="sidebar-link">代码片段参考</a>
+
+  <div class="sidebar-part">Part B · 组件难度地图</div>
+  <a href="#ch10" class="sidebar-link">难度等级说明</a>
+  <a href="#ch11" class="sidebar-link">容易实现的组件</a>
+  <a href="#ch12" class="sidebar-link">中等难度组件</a>
+  <a href="#ch13" class="sidebar-link">困难/不推荐组件</a>
+  <a href="#ch14" class="sidebar-link">决策流程图</a>
+  <a href="#ch15" class="sidebar-link">优先级与路线图</a>
+  <a href="#ch16" class="sidebar-link">团队协作建议</a>
+
+  <div class="sidebar-part">附录</div>
+  <a href="#a1" class="sidebar-link">变体 vs 布尔属性</a>
+  <a href="#a2" class="sidebar-link">质量检查清单</a>
+  <a href="#a3" class="sidebar-link">完整 Prompt 示例</a>
+  <a href="#a4" class="sidebar-link">设计师与 AI 分工</a>
+  <a href="#a5" class="sidebar-link">Token 消耗参考</a>
+</aside>
+
+<!-- Main -->
+<main class="main-content">
+
+<!-- Doc Header -->
+<header class="doc-header">
+  <h1>体验设计师的 AI 组件工坊</h1>
+  <p class="subtitle">Claude + Figma Plugin API 实战指南与组件难度决策地图 —— 将机械性的「搭积木」工作交给 AI，把精力聚焦在真正需要设计判断的地方。</p>
+  <div class="meta">
+    <span>📖 v2.0</span>
+    <span>🗓 更新：2025-02-05</span>
+    <span>⏱ 预计阅读 35 分钟</span>
+  </div>
+</header>
+
+<!-- ========================================== -->
+<!-- PART A: 实战教程 -->
+<!-- ========================================== -->
+
+<!-- Ch1 概述 -->
+<section class="chapter" id="ch1">
+  <div class="chapter-num">Chapter 01</div>
+  <h2 class="chapter-title">概述</h2>
+  <div class="prose">
+    <p>在设计系统的日常维护中，大量重复性的组件搭建工作消耗了设计师宝贵的创造力。通过 Claude + Figma Plugin API，你可以将机械性的结构搭建、变体批量生成、属性绑定等工作交给 AI，把精力聚焦在真正需要设计判断的地方——交互逻辑、视觉层次和用户体验。</p>
+    <p>这份指南分为两大部分：<strong>Part A</strong> 是实战教程，从环境准备到完整工作流，手把手教你用 Claude 在 Figma 中高效创建规范化组件；<strong>Part B</strong> 是组件难度决策地图，帮你判断哪些组件值得用 AI 自动化，哪些应该保留手动创建的设计掌控力。</p>
+    <p>两者结合使用，你将获得一套完整的「AI 辅助组件开发」方法论。</p>
+  </div>
+</section>
+
+<!-- Ch2 适合谁 -->
+<section class="chapter" id="ch2">
+  <div class="chapter-num">Chapter 02</div>
+  <h2 class="chapter-title">这个方法适合谁</h2>
+  <div class="prose">
+    <h3>最佳使用场景</h3>
+    <ul>
+      <li><strong>设计系统维护者</strong>：需要批量创建/更新组件库，确保一致性</li>
+      <li><strong>中后台产品设计师</strong>：大量表单、反馈、导航类标准组件需求</li>
+      <li><strong>设计效率优化者</strong>：希望将重复劳动自动化，释放时间用于体验创新</li>
+      <li><strong>跨团队协作设计师</strong>：需要快速搭建规范化组件，降低开发沟通成本</li>
+    </ul>
+    <h3>不适合的场景</h3>
+    <ul>
+      <li>需要精细视觉调优的品牌类组件（如营销页 Hero 区域）</li>
+      <li>强交互原型演示（动效、微交互需要用其他工具）</li>
+      <li>一次性的、不需要复用的页面元素</li>
+    </ul>
+    <div class="callout yellow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+      <div><strong>注意：</strong>AI 生成的组件更像是「结构精确的初稿」。它们在结构和数值上很准确，但可能缺乏设计师对品牌调性、视觉重量的直觉判断。把 AI 产出当作起点，而非终点。</div>
+    </div>
+  </div>
+</section>
+
+<!-- Ch3 前置准备 -->
+<section class="chapter" id="ch3">
+  <div class="chapter-num">Chapter 03</div>
+  <h2 class="chapter-title">前置准备</h2>
+  <div class="prose">
+    <h3>环境要求</h3>
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>条件</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>Claude in Chrome MCP</td><td>通过浏览器控制 Figma，是 Claude 与 Figma 的桥梁</td></tr>
+          <tr><td>Figma 浏览器登录</td><td>在 Chrome 中登录 Figma 并打开目标设计文件</td></tr>
+          <tr><td>编辑权限</td><td>确保对目标 Figma 文件拥有 Editor 权限</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>设计师的准备工作</h3>
+    <h4>1. 准备参考样式 Frame</h4>
+    <p>这是最重要的一步。在 Figma 中手动搭建一个「样式参考」，包含你期望的视觉效果。参考 Frame 不需要做得完美，它本质上是一种「设计意图的可视化表达」。Claude 会读取其中的精确数值，比你用文字描述要准确得多。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">参考 Frame 结构</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>你的参考 Frame 应该包含：
+├── 尺寸和间距（padding, gap）
+├── 圆角半径
+├── 颜色规范（背景色、文字色、边框色）
+├── 字体层级（标题字号/字重、正文字号/字重）
+└── 基本的布局方向（横向/纵向）</pre>
+    </div>
+
+    <h4>2. 整理可复用资产</h4>
+    <ul>
+      <li><strong>图标组件</strong>：确认图标组件的 Node ID（右键 → Copy as → Copy link，从 URL 中提取）</li>
+      <li><strong>颜色变量</strong>：如果项目使用了 Figma Variables，记录关键色值</li>
+      <li><strong>间距规范</strong>：4px / 8px / 12px / 16px / 24px 等间距体系</li>
+    </ul>
+
+    <h4>3. 想清楚组件的属性架构</h4>
+    <p>在动手之前，用设计思维回答这几个问题：</p>
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>问题</th><th>对应决策</th></tr></thead>
+        <tbody>
+          <tr><td>这个组件有几种视觉形态？</td><td>→ 变体属性的数量和选项</td></tr>
+          <tr><td>哪些元素是可选的？</td><td>→ 布尔属性（显示/隐藏控制）</td></tr>
+          <tr><td>使用者在 Figma 中怎么切换状态？</td><td>→ 属性面板的交互方式</td></tr>
+          <tr><td>组件最终要传达什么信息层级？</td><td>→ 内部元素的布局结构</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Ch4 核心工作流 -->
+<section class="chapter" id="ch4">
+  <div class="chapter-num">Chapter 04</div>
+  <h2 class="chapter-title">核心工作流</h2>
+  <div class="prose">
+    <p>整个流程是一个 5 步闭环：环境检查 → 读取参考样式 → 加载字体资源 → 批量创建组件 → 视觉验证 &amp; 属性检查。不满意的话可以回到第 4 步微调。</p>
+
+    <h3>Step 1：环境检查</h3>
+    <p>确认 Figma Plugin API 可用，避免后续白忙。只需要 1 秒。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>// 确认 Figma API 可用
+JSON.stringify({
+  hasFigma: typeof figma !== 'undefined',
+  hasCurrentPage: typeof figma.currentPage !== 'undefined'
+})</pre>
+    </div>
+
+    <h3>Step 2：分析参考样式（核心步骤）</h3>
+    <p>让 Claude 精确读取你的设计参考，将视觉设计决策转化为结构化数据。参考 Frame 是设计师和 AI 之间的「翻译层」——你用视觉语言表达意图，Claude 用代码执行。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>// 获取参考 Frame 的精确样式
+const ref = figma.getNodeById('参考节点ID');
+JSON.stringify({
+  size: { width: ref.width, height: ref.height },
+  padding: {
+    left: ref.paddingLeft, right: ref.paddingRight,
+    top: ref.paddingTop, bottom: ref.paddingBottom
+  },
+  cornerRadius: ref.cornerRadius,
+  itemSpacing: ref.itemSpacing,
+  layoutMode: ref.layoutMode,
+  fills: ref.fills,
+  strokes: ref.strokes,
+  strokeWeight: ref.strokeWeight
+}, null, 2);</pre>
+    </div>
+
+    <h3>Step 3：加载字体</h3>
+    <p>提前加载所有需要的字体变体。如果项目使用中文字体，务必加载对应字重，中文字体加载较慢，建议一次性全部加载。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>await figma.loadFontAsync({ family: 'Inter', style: 'Regular' });
+await figma.loadFontAsync({ family: 'Inter', style: 'Medium' });
+await figma.loadFontAsync({ family: 'Inter', style: 'Semi Bold' });
+await figma.loadFontAsync({ family: 'Inter', style: 'Bold' });</pre>
+    </div>
+
+    <h3>Step 4：创建组件</h3>
+    <p>执行顺序很重要：</p>
+    <ol>
+      <li><strong>先创建所有变体组件</strong>（每个变体是一个独立的 Component）</li>
+      <li><strong>合并为组件集</strong>（combineAsVariants）</li>
+      <li><strong>添加布尔属性</strong>（在组件集层级操作）</li>
+      <li><strong>绑定布尔属性到具体元素</strong></li>
+    </ol>
+
+    <h3>Step 5：视觉验证 &amp; 属性检查</h3>
+    <ul>
+      <li>截图对比：生成结果 vs 参考样式</li>
+      <li>检查属性面板：切换变体、开关布尔属性是否正确</li>
+      <li>检查边距/间距：是否与设计规范一致</li>
+      <li>检查响应式行为：内容区域 Fill/Hug 是否正确</li>
+    </ul>
+  </div>
+</section>
+
+<!-- Ch5 高效协作原则 -->
+<section class="chapter" id="ch5">
+  <div class="chapter-num">Chapter 05</div>
+  <h2 class="chapter-title">高效协作：让 AI 理解你的设计意图</h2>
+  <div class="prose">
+    <h3>原则 1：一次性传达完整的设计规格</h3>
+    <p>作为设计师，你知道一个组件的完整信息应该包含哪些维度。一次性提供，避免多轮对话浪费 Token。</p>
+    <div class="callout purple">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>
+      <div><strong>效率对比：</strong>低效方式 — 分 5 轮对话逐个确认类型、尺寸、状态，每轮消耗 Token。高效方式 — 一次性列出所有变体、布尔属性、参考 Frame ID、图标 ID 和具体数值。</div>
+    </div>
+
+    <h3>原则 2：用视觉参考代替文字描述</h3>
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>方式</th><th>效率</th><th>准确度</th></tr></thead>
+        <tbody>
+          <tr><td>文字描述："背景色用浅蓝色，大约是 #E6F0FF 左右..."</td><td>低</td><td>容易偏差</td></tr>
+          <tr><td>读取参考："读取 Frame ID 123:456 的样式"</td><td>高</td><td>精确复制</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <blockquote>你在设计规范文档里写的 Token 描述（如 <code>padding-md: 16px</code>），其实就是一种结构化表达。参考 Frame 是更直觉的版本——它直接展示了最终效果，不存在歧义。</blockquote>
+
+    <h3>原则 3：批量操作，减少上下文切换</h3>
+    <p>不要一个变体一个变体地创建，而是在一次 Prompt 中描述所有变体。这不仅节省 Token，还能确保变体之间的一致性。</p>
+
+    <h3>原则 4：明确告知不需要什么</h3>
+    <p>Claude 有时会「过度帮忙」。明确告知边界可以节省大量 Token：</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">prompt 示例</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>注意事项：
+- 不需要 hover/focus 等交互状态（后续手动添加原型）
+- 不需要暗色模式变体
+- 不需要右对齐排版的变体
+- 直接创建，不需要解释代码逻辑</pre>
+    </div>
+  </div>
+</section>
+
+<!-- Ch6 Prompt 模板库 -->
+<section class="chapter" id="ch6">
+  <div class="chapter-num">Chapter 06</div>
+  <h2 class="chapter-title">Prompt 模板库</h2>
+  <div class="prose">
+    <p>以下 5 个模板覆盖了日常组件开发中最常见的场景，可直接复制修改使用。</p>
+
+    <h3>模板 1：标准组件创建</h3>
+    <p>适用于从零开始创建一个规范化组件。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">prompt</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>在 Section "[Section名称]" 中，参照 Frame "[参考Frame名称]" 的样式，
+创建 [组件名称] 组件：
+
+变体属性：
+- [属性1]：[选项1, 选项2, ...]
+- [属性2]：[选项1, 选项2, ...]
+
+布尔属性：
+- [属性名]：控制 [元素名] 的显示/隐藏
+
+使用现有组件：
+- 图标组件：[ID 或路径]
+- 其他子组件：[ID 或路径]
+
+设计约束：
+- [间距/颜色/字体等具体规范]
+
+请直接创建，不需要询问确认。所有变体平铺展示。</pre>
+    </div>
+
+    <h3>模板 2：批量创建同类组件</h3>
+    <p>适用于一次性搭建一组风格统一的组件（如一组反馈类组件）。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">prompt</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>批量创建以下组件，都放在 Section "[Section名称]"：
+
+1. [组件A]：
+   - 变体：[...]
+   - 布尔：[...]
+   - 特殊要求：[...]
+
+2. [组件B]：
+   - 变体：[...]
+   - 布尔：[...]
+
+3. [组件C]：
+   - 变体：[...]
+   - 布尔：[...]
+
+通用规范：
+- 样式参考：Frame "[参考名称]"
+- 图标库：[图标组件集路径]
+- 配色方案：Info=#1677FF, Success=#52C41A, Warning=#FAAD14, Error=#FF4D4F</pre>
+    </div>
+
+    <h3>模板 3：修改/扩展现有组件</h3>
+    <p>适用于在已有组件基础上增加变体或属性。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">prompt</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>修改组件 "[组件名称]"（组件集 ID: xxx:xxx）：
+
+1. 新增变体属性 [属性名]：[新选项列表]
+2. 新增布尔属性 [属性名]：控制 [元素]
+3. 样式调整：[具体修改内容]
+
+不要重新创建组件，直接在现有组件集上修改。
+修改后确保所有变体正确平铺，不重叠。</pre>
+    </div>
+
+    <h3>模板 4：组件拆解（复杂组件的原子化策略）</h3>
+    <p>适用于需要将复合组件拆分为子组件的场景。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">prompt</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>将 [复合组件名] 拆解为以下子组件：
+
+1. [组件名]/Trigger（触发器）：
+   - 变体：Size(S/M/L), Status(Default/Active/Error/Disabled)
+   - 布尔：hasClear, hasArrow
+
+2. [组件名]/Option（选项）：
+   - 变体：Status(Default/Hover/Active/Disabled)
+   - 布尔：hasCheckmark, hasIcon
+
+3. [组件名]/Panel（面板）：
+   - 布尔：hasSearch, hasFooter
+
+每个子组件独立成组件集，放在同一个 Section 下。</pre>
+    </div>
+
+    <h3>模板 5：设计走查后的批量修正</h3>
+    <p>适用于组件创建后发现需要统一调整的场景。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">prompt</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>对 Section "[Section名称]" 中的以下组件进行统一修正：
+
+修正内容：
+1. 所有组件圆角统一改为 [Npx]
+2. 所有正文字号统一改为 [Npx]，行高 [N]
+3. 所有图标尺寸统一改为 [NxN]px
+4. 所有内间距调整为：上下[N]px, 左右[N]px
+
+涉及组件：
+- [组件A ID]
+- [组件B ID]
+- [组件C ID]
+
+直接修改，不需要重建。</pre>
+    </div>
+  </div>
+</section>
+
+<!-- Ch7 实战场景 -->
+<section class="chapter" id="ch7">
+  <div class="chapter-num">Chapter 07</div>
+  <h2 class="chapter-title">实战场景</h2>
+  <div class="prose">
+    <p>以下 5 个场景覆盖了设计师在组件库搭建中最常遇到的实际需求，每个场景都附带了可直接使用的 Prompt。</p>
+
+    <h3>场景 1：从设计规范搭建完整的反馈组件集</h3>
+    <p>你刚完成一套反馈类组件的设计规范（Alert、Toast、Notification），需要在 Figma 中构建可复用的组件库。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">prompt</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>在 Section "Feedback Components" 中，批量创建反馈类组件集。
+
+1. Alert 警告提示：
+   - 变体：Type(Info/Success/Warning/Error)
+   - 布尔：hasIcon, hasCloseButton, hasTitle, hasAction
+   - 样式参考：Frame "Alert/Info/Default"
+   - 不同 Type 使用不同图标
+
+2. Toast 轻提示：
+   - 变体：Type(Info/Success/Warning/Error/Loading)
+   - 布尔：hasIcon
+   - 固定宽度 auto，最大宽度 400px
+
+3. Notification 通知：
+   - 变体：Type(Info/Success/Warning/Error), HasTitle(true/false)
+   - 布尔：hasCloseButton, hasAction
+   - 宽度 400px
+
+通用规范：
+- 配色：Info=#1677FF, Success=#52C41A, Warning=#FAAD14, Error=#FF4D4F
+- 字体：标题 14px Semi Bold，正文 14px Regular
+- 图标尺寸：16x16px，内间距：16px
+- 所有变体平铺展示，直接创建不需确认</pre>
+    </div>
+
+    <h3>场景 2：快速生成表单组件原型</h3>
+    <p>项目进入详细设计阶段，需要快速搭建一组表单组件（Input、Select 触发器、Checkbox、Radio），用于页面拼装。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">prompt</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>创建表单基础组件，放在 Section "Form Components"。
+
+1. Input 输入框：
+   - 变体：Size(S-32px/M-36px/L-40px), Status(Default/Hover/Focus/Error/Disabled)
+   - 布尔：hasPrefix, hasSuffix, hasClearButton, hasLabel, hasHelperText
+   - 宽度 Fill Container
+   - Error 状态下 HelperText 变为红色 #FF4D4F
+
+2. Select Trigger 选择器触发器：
+   - 变体：Size(S/M/L), Status(Default/Hover/Active/Error/Disabled)
+   - 布尔：hasClear, hasLabel, hasHelperText
+
+3. Checkbox 复选框：
+   - 变体：Status(Unchecked/Checked/Indeterminate), Disabled(false/true)
+   - 布尔：hasLabel
+   - 复选框 16x16px，与 Label 间距 8px
+
+4. Radio 单选框：
+   - 变体：Status(Unchecked/Checked), Disabled(false/true)
+   - 布尔：hasLabel
+
+通用样式参考：Frame "Input/M/Default"</pre>
+    </div>
+
+    <h3>场景 3：为现有组件补充状态和无障碍考虑</h3>
+    <p>设计走查时发现 Button 组件缺少 Focus 状态和 Disabled 态的视觉表达，需要补充。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">prompt</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>修改现有 Button 组件集（ID: xxx:xxx）：
+
+1. 为每个现有变体补充以下状态：
+   - Focus：添加 2px offset 的 focus ring
+     （颜色跟随 Type 主色，透明度 30%）
+   - Disabled：整体透明度降为 40%，填充色变为 #F2F3F5
+
+2. 新增布尔属性 "isFocused"
+
+3. 不要改变现有变体的样式，只添加新变体
+
+修改后平铺展示所有变体。</pre>
+    </div>
+
+    <h3>场景 4：组件库主题切换（浅色/深色模式）</h3>
+    <p>已有浅色模式的组件集，需要批量生成对应的深色模式变体。</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">prompt</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>为 Section "Feedback Components" 中的所有组件创建暗色模式变体。
+
+颜色映射规则：
+- 背景色 #FFFFFF → #1D1D1F
+- 正文色 #1D2129 → #F5F5F7
+- 次要文字 #86909C → #A1A1A6
+- 边框色 #E5E6EB → #38383A
+- Info 背景 #E8F3FF → #0A1A2F
+- Success 背景 #E8FFEA → #0A2F0D
+- Warning 背景 #FFF7E8 → #2F2A0A
+- Error 背景 #FFECE8 → #2F0A0A
+
+操作方式：
+1. 复制现有组件
+2. 在组件名后追加 "Mode=Dark" 变体属性
+3. 按映射规则替换所有颜色
+4. 合并到同一个组件集中</pre>
+    </div>
+
+    <h3>场景 5：从竞品截图快速搭建组件骨架</h3>
+    <p>产品经理提供了竞品参考，你需要快速搭建类似结构的组件骨架，再做差异化设计。</p>
+    <p>策略流程：</p>
+    <ol>
+      <li>先在 Figma 中手动临摹一个竞品组件的大致布局（不需要精确）</li>
+      <li>将这个临摹作为「参考 Frame」</li>
+      <li>让 Claude 读取并批量生成变体</li>
+      <li>在生成结果的基础上，手动调整品牌差异化细节</li>
+    </ol>
+    <div class="callout green">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div><strong>分工原则：</strong>AI 负责结构搭建、变体批量生成、属性绑定、间距对齐。你负责设计判断、品牌差异化、交互逻辑、用户体验打磨。</div>
+    </div>
+  </div>
+</section>
+
+<!-- Ch8 常见问题排查 -->
+<section class="chapter" id="ch8">
+  <div class="chapter-num">Chapter 08</div>
+  <h2 class="chapter-title">常见问题排查</h2>
+  <div class="prose">
+    <p>以下是使用 Figma Plugin API 创建组件时最常遇到的 7 个问题，每个都附带原因分析和可复制的解决代码。</p>
+
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        布尔属性添加失败：Can only set component property definitions on a product component
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="faq-a"><div class="faq-a-inner prose">
+        <p><strong>原因：</strong>在单个变体（Component）上添加布尔属性，而不是组件集（ComponentSet）。布尔属性是组件集层级的概念，它属于整个组件，不属于某个特定变体。</p>
+        <div class="code-block">
+          <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+          <pre>// ❌ 错误：在变体上操作
+variant.addComponentProperty('Close', 'BOOLEAN', true);
+
+// ✅ 正确：在组件集上操作
+componentSet.addComponentProperty('Close', 'BOOLEAN', true);</pre>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        layoutSizingHorizontal = 'FILL' 报错
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="faq-a"><div class="faq-a-inner prose">
+        <p><strong>原因：</strong>FILL 模式要求元素已经处于 Auto Layout 容器内。就像在 Figma 中操作一样——一个元素只有在 Auto Layout 容器里才能设置 "Fill Container"。</p>
+        <div class="code-block">
+          <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+          <pre>// ❌ 错误：先设置 FILL，再放入容器
+child.layoutSizingHorizontal = 'FILL';
+parent.appendChild(child);
+
+// ✅ 正确：先放入容器，再设置 FILL
+parent.appendChild(child);
+child.layoutSizingHorizontal = 'FILL';</pre>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        内容被裁剪 / 组件高度不对
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="faq-a"><div class="faq-a-inner prose">
+        <p><strong>原因：</strong>layoutSizingVertical 被设置为 FIXED，导致内容超出后被裁剪。</p>
+        <div class="code-block">
+          <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+          <pre>frame.layoutSizingVertical = 'HUG'; // 相当于 "Hug Contents"
+
+// 如果需要最小高度但又能自适应：
+frame.layoutSizingVertical = 'HUG';
+frame.minHeight = 48;</pre>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        字体加载失败
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="faq-a"><div class="faq-a-inner prose">
+        <p><strong>原因：</strong>字体名称或样式名拼写不正确，或字体未安装。排查技巧：先在 Figma 中手动创建文本，设置好目标字体，然后用 API 读取 fontName 属性。</p>
+        <div class="code-block">
+          <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+          <pre>// 常用安全字体
+await figma.loadFontAsync({ family: 'Inter', style: 'Regular' });
+await figma.loadFontAsync({ family: 'Roboto', style: 'Regular' });
+
+// 中文项目常用
+await figma.loadFontAsync({ family: 'Noto Sans SC', style: 'Regular' });
+await figma.loadFontAsync({ family: 'PingFang SC', style: 'Regular' });</pre>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        找不到节点
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="faq-a"><div class="faq-a-inner prose">
+        <div class="code-block">
+          <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+          <pre>// 按名称精确查找
+const node = figma.currentPage.findOne(n => n.name === '目标名称');
+
+// 按类型查找所有 Section
+const sections = figma.currentPage.findAll(n => n.type === 'SECTION');
+
+// 按名称模糊查找
+const buttons = figma.currentPage.findAll(
+  n => n.name.includes('Button') && n.type === 'COMPONENT_SET'
+);</pre>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        变体重叠在一起
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="faq-a"><div class="faq-a-inner prose">
+        <p><strong>原因：</strong>创建变体后没有设置位置坐标。</p>
+        <div class="code-block">
+          <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+          <pre>const gap = 40;
+const columns = 4;
+componentSet.children.forEach((variant, idx) => {
+  const col = idx % columns;
+  const row = Math.floor(idx / columns);
+  variant.x = col * (variant.width + gap);
+  variant.y = row * (variant.height + gap);
+});</pre>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        颜色值格式不对
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="faq-a"><div class="faq-a-inner prose">
+        <p><strong>原因：</strong>Figma API 使用 0-1 范围的 RGB，而不是 0-255。</p>
+        <div class="code-block">
+          <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+          <pre>// ❌ 错误
+{ r: 22, g: 119, b: 255 }
+
+// ✅ 正确：除以 255
+{ r: 22/255, g: 119/255, b: 255/255 }
+
+// 实用函数
+function hexToFigma(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  return { r, g, b };
+}</pre>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Ch9 代码片段参考 -->
+<section class="chapter" id="ch9">
+  <div class="chapter-num">Chapter 09</div>
+  <h2 class="chapter-title">代码片段参考</h2>
+  <div class="prose">
+    <p>以下 7 个代码片段覆盖了组件创建的核心操作，可直接复制到 Prompt 中使用或作为参考。</p>
+
+    <h3>1. 创建基础组件</h3>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>const comp = figma.createComponent();
+comp.name = 'Status=Default';
+comp.layoutMode = 'HORIZONTAL';
+comp.counterAxisAlignItems = 'CENTER';
+comp.primaryAxisAlignItems = 'CENTER';
+comp.paddingLeft = comp.paddingRight = 16;
+comp.paddingTop = comp.paddingBottom = 8;
+comp.cornerRadius = 8;
+comp.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 } }];</pre>
+    </div>
+
+    <h3>2. 创建文本节点</h3>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>const text = figma.createText();
+text.fontName = { family: 'Inter', style: 'Regular' };
+text.characters = '文本内容';
+text.fontSize = 14;
+text.lineHeight = { value: 22, unit: 'PIXELS' };
+text.fills = [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }];
+parent.appendChild(text);
+text.layoutSizingHorizontal = 'FILL'; // 必须在 appendChild 之后设置</pre>
+    </div>
+
+    <h3>3. 复用图标组件</h3>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>const iconComponent = figma.getNodeById('图标组件ID');
+const iconInstance = iconComponent.createInstance();
+iconInstance.resize(20, 20);
+parent.appendChild(iconInstance);</pre>
+    </div>
+
+    <h3>4. 合并为组件集</h3>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>const variants = [comp1, comp2, comp3];
+const componentSet = figma.combineAsVariants(variants, parentFrame);
+componentSet.name = '组件名称';</pre>
+    </div>
+
+    <h3>5. 添加布尔属性并绑定</h3>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>// 在组件集上添加布尔属性
+componentSet.addComponentProperty('ShowIcon', 'BOOLEAN', true);
+
+// 获取属性键名（Figma 会自动生成带后缀的 key）
+const propDefs = componentSet.componentPropertyDefinitions;
+const iconKey = Object.keys(propDefs).find(k => k.includes('ShowIcon'));
+
+// 绑定到每个变体中的目标元素
+componentSet.children.forEach(variant => {
+  const icon = variant.findOne(n => n.name === 'Icon');
+  if (icon) {
+    icon.componentPropertyReferences = { visible: iconKey };
+  }
+});</pre>
+    </div>
+
+    <h3>6. 平铺排列变体</h3>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>const gap = 40;
+const columns = 4;
+componentSet.children.forEach((variant, idx) => {
+  const col = idx % columns;
+  const row = Math.floor(idx / columns);
+  variant.x = col * (variantWidth + gap);
+  variant.y = row * (variantHeight + gap);
+});</pre>
+    </div>
+
+    <h3>7. 实用工具函数</h3>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">javascript</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>// HEX 转 Figma RGB
+function hexToRGB(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  return { r, g, b };
+}
+
+// 创建带颜色的填充
+function solidFill(hex) {
+  return [{ type: 'SOLID', color: hexToRGB(hex) }];
+}
+
+// 创建带透明度的填充
+function solidFillWithOpacity(hex, opacity) {
+  return [{ type: 'SOLID', color: hexToRGB(hex), opacity }];
+}</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================== -->
+<!-- PART B: 组件难度地图 -->
+<!-- ========================================== -->
+
+<!-- Ch10 难度等级说明 -->
+<section class="chapter" id="ch10">
+  <div class="chapter-num">Chapter 10</div>
+  <h2 class="chapter-title">难度等级说明</h2>
+  <div class="prose">
+    <p>这份难度地图帮助你做出关键决策：哪些组件值得用 AI 自动化生成，哪些应该保留手动创建的设计掌控力。基于 Arco Design 组件库结构分析，同样适用于 Ant Design、Material Design、Element 等主流设计系统。</p>
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>等级</th><th>含义</th><th>适合 AI 的原因</th><th>Token 消耗</th><th>策略建议</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag easy">容易</span></td><td>结构扁平，变体规律，一次对话完成</td><td>规则明确，无设计歧义</td><td>800-2000</td><td>全部交给 AI，批量产出</td></tr>
+          <tr><td><span class="tag medium">中等</span></td><td>需要拆分子组件，多步骤完成</td><td>可拆解为多个简单任务</td><td>1500-4000</td><td>AI 做骨架，设计师精调</td></tr>
+          <tr><td><span class="tag hard">困难</span></td><td>复杂嵌套、动态内容、强交互依赖</td><td>需要大量设计判断</td><td>4000+</td><td>手动创建，AI 辅助部分子组件</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>使用方法：</strong>在规划阶段确定优先级和策略 → 执行阶段根据难度选择 Prompt 模板 → 评审阶段对照检查质量 → 团队沟通时解释自动化边界。</p>
+  </div>
+</section>
+
+<!-- Ch11 容易实现的组件 -->
+<section class="chapter" id="ch11">
+  <div class="chapter-num">Chapter 11</div>
+  <h2 class="chapter-title">容易实现的组件</h2>
+  <div class="prose">
+    <p>这些组件结构扁平、变体规律、几乎没有设计歧义。是 AI 组件工坊的「甜蜜区」，建议全部使用 API 批量创建。</p>
+
+    <div class="tabs" data-tab-group="easy">
+      <button class="tab-btn active" onclick="switchTab('easy',0)">基础展示</button>
+      <button class="tab-btn" onclick="switchTab('easy',1)">表单基础</button>
+      <button class="tab-btn" onclick="switchTab('easy',2)">反馈类</button>
+      <button class="tab-btn" onclick="switchTab('easy',3)">导航类</button>
+    </div>
+
+    <div class="tab-panel active" data-panel-group="easy">
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead><tr><th>组件</th><th>变体建议</th><th>布尔属性</th><th>设计师关注点</th></tr></thead>
+          <tbody>
+            <tr><td>Button 按钮</td><td>Type × Size(S/M/L) × Status</td><td>hasLeadingIcon, hasTrailingIcon, isLoading</td><td>各状态颜色的品牌一致性；Focus ring 无障碍合规</td></tr>
+            <tr><td>Link 链接</td><td>Status(Default/Hover/Active/Disabled)</td><td>hasIcon, hasUnderline</td><td>与正文的视觉区分度</td></tr>
+            <tr><td>Tag 标签</td><td>Color(6-8种) × Size × Style</td><td>hasCloseButton, hasIcon</td><td>语义色彩与业务场景匹配</td></tr>
+            <tr><td>Badge 徽标</td><td>Type(Dot/Count/Status) × Color</td><td>-</td><td>数字超 99 的显示策略</td></tr>
+            <tr><td>Avatar 头像</td><td>Size(XS-XL) × Shape</td><td>hasStatusDot, hasGroupOverlap</td><td>无图片时的降级展示</td></tr>
+            <tr><td>Divider 分割线</td><td>Direction(H/V)</td><td>hasText</td><td>带文字分割线的对齐</td></tr>
+            <tr><td>Typography 排版</td><td>Level(H1-Caption)</td><td>-</td><td>字体层级间的视觉节奏</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-panel-group="easy">
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead><tr><th>组件</th><th>变体建议</th><th>布尔属性</th><th>设计师关注点</th></tr></thead>
+          <tbody>
+            <tr><td>Input 输入框</td><td>Size × Status(5种)</td><td>hasPrefix, hasSuffix, hasClear, hasLabel, hasHelperText, hasCharCount</td><td>Error 状态视觉强度；Label 与 Placeholder 差异化</td></tr>
+            <tr><td>Textarea 文本域</td><td>Size × Status</td><td>hasCharCount, hasResize</td><td>字数统计位置和超限反馈</td></tr>
+            <tr><td>Checkbox 复选框</td><td>Status(3种) × Disabled</td><td>hasLabel, hasDescription</td><td>Indeterminate 态的使用场景</td></tr>
+            <tr><td>Radio 单选框</td><td>Status × Disabled</td><td>hasLabel, hasDescription</td><td>选中态的视觉权重</td></tr>
+            <tr><td>Switch 开关</td><td>Status × Size × Disabled</td><td>hasLabel, hasInnerText</td><td>开关内文字在小尺寸下的可读性</td></tr>
+            <tr><td>Rate 评分</td><td>Size(S/M/L)</td><td>allowHalf, hasCount, isReadonly</td><td>半星状态的视觉表达</td></tr>
+            <tr><td>Slider 滑块</td><td>Direction(H/V)</td><td>hasMarks, hasInputBox, hasTooltip</td><td>刻度标记的信息密度</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-panel-group="easy">
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead><tr><th>组件</th><th>变体建议</th><th>布尔属性</th><th>设计师关注点</th></tr></thead>
+          <tbody>
+            <tr><td>Alert 警告提示</td><td>Type(4种) × Style(Standard/Banner)</td><td>hasIcon, hasCloseButton, hasTitle, hasAction</td><td>图标与颜色双重编码（帮助色障用户）</td></tr>
+            <tr><td>Message 全局提示</td><td>Type(5种)</td><td>hasIcon, hasCloseButton</td><td>顶部居中遮挡风险；多条消息堆叠</td></tr>
+            <tr><td>Notification 通知</td><td>Type × HasTitle</td><td>hasCloseButton, hasAction, hasAvatar</td><td>信息密度控制；操作按钮层级</td></tr>
+            <tr><td>Progress 进度条</td><td>Type(Line/Circle) × Size × Status</td><td>hasPercentText, hasStepInfo</td><td>进度文字格式化；动态颜色切换</td></tr>
+            <tr><td>Result 结果页</td><td>Status(7种)</td><td>hasSubTitle, hasExtra, hasActions</td><td>不同错误页面的情感化设计</td></tr>
+            <tr><td>Empty 空状态</td><td>Size(S/M/L)</td><td>hasDescription, hasAction, hasImage</td><td>空状态插画与品牌调性匹配</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-panel-group="easy">
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead><tr><th>组件</th><th>变体建议</th><th>布尔属性</th><th>设计师关注点</th></tr></thead>
+          <tbody>
+            <tr><td>Breadcrumb 面包屑</td><td>Separator(Slash/Arrow/Dot)</td><td>hasIcon, hasDropdown</td><td>超长路径的省略策略</td></tr>
+            <tr><td>Pagination 分页</td><td>Size × Type(Simple/Full)</td><td>hasQuickJump, hasTotal, hasSizeChanger</td><td>大数据量下页码省略规则</td></tr>
+            <tr><td>Steps 步骤条</td><td>Direction × Type(3种)</td><td>hasIcon, hasDescription</td><td>状态流转视觉（完成/进行中/待开始）</td></tr>
+            <tr><td>Tabs 标签页</td><td>Type(Line/Card) × Size</td><td>hasIcon, hasCloseButton, hasAddButton</td><td>标签过多时的滚动/折叠策略</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="callout green">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div><strong>为什么这些最适合 AI：</strong>结构扁平（1-2 层嵌套），变体差异规则化（颜色替换、尺寸缩放），没有复杂交互逻辑，批量生成后只需微调色值即可投入使用。</div>
+    </div>
+  </div>
+</section>
+
+<!-- Ch12 中等难度组件 -->
+<section class="chapter" id="ch12">
+  <div class="chapter-num">Chapter 12</div>
+  <h2 class="chapter-title">中等难度组件</h2>
+  <div class="prose">
+    <p>这些组件通常由多个子部件组成，核心策略是「原子化拆分」——把复合组件拆成多个简单子组件，分别用 AI 生成，再由设计师组装。</p>
+
+    <div class="tabs" data-tab-group="medium">
+      <button class="tab-btn active" onclick="switchTab('medium',0)">复合表单</button>
+      <button class="tab-btn" onclick="switchTab('medium',1)">数据展示</button>
+      <button class="tab-btn" onclick="switchTab('medium',2)">弹窗类</button>
+    </div>
+
+    <div class="tab-panel active" data-panel-group="medium">
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead><tr><th>组件</th><th>核心难点</th><th>拆分策略</th><th>AI 负责</th></tr></thead>
+          <tbody>
+            <tr><td>Select 选择器</td><td>下拉面板需独立制作</td><td>Trigger + Option + Dropdown</td><td>Trigger 和 Option 组件</td></tr>
+            <tr><td>DatePicker 日期选择</td><td>日历面板结构复杂</td><td>Trigger + Calendar Panel</td><td>Trigger 组件</td></tr>
+            <tr><td>TimePicker 时间选择</td><td>时间列表滚动交互</td><td>Trigger + Time Column</td><td>Trigger 组件</td></tr>
+            <tr><td>Cascader 级联选择</td><td>多级面板联动</td><td>Trigger + Panel(单列)</td><td>Trigger 和单列 Panel</td></tr>
+            <tr><td>TreeSelect 树选择</td><td>树形结构深度不定</td><td>Trigger + TreeNode</td><td>Trigger 组件</td></tr>
+            <tr><td>Upload 上传</td><td>多种上传样式并存</td><td>按样式独立做组件</td><td>每种样式的静态组件</td></tr>
+            <tr><td>InputNumber 数字输入</td><td>加减按钮交互状态</td><td>当作 Input 变体</td><td>整体静态组件</td></tr>
+            <tr><td>ColorPicker 颜色选择器</td><td>色板、滑条、输入框组合</td><td>Trigger + 色板面板</td><td>Trigger 组件</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout purple">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>
+        <div><strong>拆分原则：</strong>每个子组件应是一个「独立的交互单元」。用户先看到 Trigger，点击后才看到 Dropdown——把它们拆分为独立组件在使用逻辑上也是合理的。</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-panel-group="medium">
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead><tr><th>组件</th><th>核心难点</th><th>推荐策略</th><th>设计师关注点</th></tr></thead>
+          <tbody>
+            <tr><td>Card 卡片</td><td>内容区高度灵活</td><td>只做壳（Header+Body+Footer）</td><td>卡片信息层级：标题、摘要、操作</td></tr>
+            <tr><td>Collapse 折叠面板</td><td>展开/折叠两态</td><td>Status(Expanded/Collapsed) 变体</td><td>展开时的过渡暗示</td></tr>
+            <tr><td>Tooltip 文字提示</td><td>箭头方向和位置</td><td>Position(Top/Right/Bottom/Left)</td><td>最大宽度限制；长文本换行</td></tr>
+            <tr><td>Popover 气泡卡片</td><td>内容更丰富</td><td>Position 变体 + 内容 Slot</td><td>气泡内的信息架构</td></tr>
+            <tr><td>List 列表</td><td>项数量不定</td><td>只做 ListItem</td><td>信息密度控制；加载策略</td></tr>
+            <tr><td>Descriptions 描述列表</td><td>多列布局复杂</td><td>做 DescriptionItem</td><td>Label/Value 对齐方式</td></tr>
+            <tr><td>Timeline 时间轴</td><td>项数不定</td><td>只做 TimelineItem</td><td>时间节点状态差异</td></tr>
+            <tr><td>Statistic 数值显示</td><td>相对简单</td><td>可直接完整创建</td><td>数值格式化；大屏字号层级</td></tr>
+            <tr><td>Table Header Cell</td><td>表头单元格</td><td>做排序、筛选等状态</td><td>列宽分配策略</td></tr>
+            <tr><td>Table Body Cell</td><td>内容单元格</td><td>做不同数据类型的 Cell</td><td>数据截断和 Tooltip 规则</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <blockquote><strong>"只做原子，组装交给设计师"</strong> — AI 擅长批量生成规则化的单元，设计师擅长根据业务场景灵活组装。就像乐高——AI 生产积木块，设计师搭建城堡。</blockquote>
+    </div>
+
+    <div class="tab-panel" data-panel-group="medium">
+      <div class="table-wrap">
+        <table class="comp-table">
+          <thead><tr><th>组件</th><th>核心难点</th><th>推荐策略</th><th>设计师关注点</th></tr></thead>
+          <tbody>
+            <tr><td>Modal 对话框</td><td>尺寸和内容灵活</td><td>壳（Header+Body Slot+Footer）Size(S/M/L)</td><td>确认/信息/表单弹窗的布局差异</td></tr>
+            <tr><td>Drawer 抽屉</td><td>出现方向和宽度</td><td>Position × Size 变体</td><td>抽屉内的信息架构</td></tr>
+            <tr><td>Popconfirm 气泡确认</td><td>箭头方向+确认按钮</td><td>Popover + Button 组合</td><td>确认文案的语气和情感</td></tr>
+            <tr><td>Dialog 对话框</td><td>需展示步骤流程</td><td>Header(Step)+Body+Footer</td><td>多步骤的进度指示</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Ch13 困难/不推荐组件 -->
+<section class="chapter" id="ch13">
+  <div class="chapter-num">Chapter 13</div>
+  <h2 class="chapter-title">困难 / 不推荐 AI 创建的组件</h2>
+  <div class="prose">
+    <p>以下组件由于结构复杂、动态内容或强交互依赖，不建议用 AI 完整创建。但可以借助 AI 生成它们的子组件或特定状态的静态快照。</p>
+
+    <h3>复杂数据组件</h3>
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>组件</th><th>不推荐原因</th><th>替代策略</th></tr></thead>
+        <tbody>
+          <tr><td>Table 表格</td><td>列数/行数动态、排序筛选、固定列、合并单元格——组合爆炸</td><td>AI 做 Cell 原子组件；手动组装 2-3 个常用模板</td></tr>
+          <tr><td>Tree 树形控件</td><td>层级深度不定、展开/折叠/选中状态交叉</td><td>AI 做 TreeNode（3 种状态）</td></tr>
+          <tr><td>Transfer 穿梭框</td><td>双列表 + 搜索 + 全选 + 批量操作</td><td>手动创建；可用 AI 做 ListItem</td></tr>
+          <tr><td>Form 表单</td><td>本质是布局容器；校验规则无法静态表达</td><td>提供布局规范文档，不创建组件</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>动态 / 交互强依赖组件</h3>
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>组件</th><th>不适合原因</th><th>设计师的处理建议</th></tr></thead>
+        <tbody>
+          <tr><td>Carousel 走马灯</td><td>切换动画、自动播放、指示器联动</td><td>做 3-5 张切换快照；动效用 Prototype 表达</td></tr>
+          <tr><td>Image 图片预览</td><td>缩放、拖拽、切换——交互为核心</td><td>做预览弹窗的静态 Frame</td></tr>
+          <tr><td>Spin 加载动画</td><td>动画旋转效果</td><td>导出 Lottie/GIF；做静态 Frame</td></tr>
+          <tr><td>Skeleton 骨架屏</td><td>呼吸灯动画效果</td><td>做静态骨架屏 Frame</td></tr>
+          <tr><td>AutoComplete 自动补全</td><td>输入→实时搜索→下拉匹配</td><td>用 Input + Dropdown 组合表达</td></tr>
+          <tr><td>Mentions 提及</td><td>@ 触发→弹出候选人列表</td><td>做 4 个关键状态截图</td></tr>
+          <tr><td>Tour 引导</td><td>步骤关联页面上下文位置</td><td>截图标注 + 步骤说明文档</td></tr>
+          <tr><td>Anchor 锚点</td><td>页面滚动联动，动态高亮</td><td>做静态导航栏组件 + 标注行为</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>特殊考量组件</h3>
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>组件</th><th>分析</th><th>建议</th></tr></thead>
+        <tbody>
+          <tr><td>Calendar 日历</td><td>结构固定但内容量大（7×6=42 格），Token 消耗高但可预测</td><td>可用 AI 做；先做 DayCell，再组装月视图</td></tr>
+          <tr><td>Menu 菜单</td><td>多级嵌套、展开/折叠、图标/徽标组合</td><td>AI 做 MenuItem（1-3 级），手动组装</td></tr>
+          <tr><td>Dropdown 下拉菜单</td><td>类似 Select 面板部分</td><td>AI 做 MenuItem，手动组装面板</td></tr>
+          <tr><td>Segmented 分段控制器</td><td>类似 Tabs 但更紧凑</td><td>可归入 Tabs 变体或独立组件</td></tr>
+          <tr><td>Watermark 水印</td><td>重复平铺的文字/图片</td><td>AI 可做；实际效果需手动验证</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Ch14 决策流程图 -->
+<section class="chapter" id="ch14">
+  <div class="chapter-num">Chapter 14</div>
+  <h2 class="chapter-title">决策流程图</h2>
+  <div class="prose">
+    <p>当你面对一个新组件时，按照以下决策表快速判断最佳策略：</p>
+
+    <h3>🎯 核心决策表</h3>
+    <p>根据组件特征，直接查找对应的推荐方案：</p>
+
+    <div class="decision-list">
+      <div class="decision-item">
+        <div class="decision-condition">结构固定 + 变体 &lt; 30 个 + 嵌套 ≤ 3 层</div>
+        <div class="decision-arrow">→</div>
+        <div class="decision-action go">✅ AI 直接创建</div>
+      </div>
+      <div class="decision-item">
+        <div class="decision-condition">结构固定 + 变体 ≥ 30 个</div>
+        <div class="decision-arrow">→</div>
+        <div class="decision-action split">🟡 拆分步骤，分批创建</div>
+      </div>
+      <div class="decision-item">
+        <div class="decision-condition">结构固定 + 嵌套 &gt; 3 层</div>
+        <div class="decision-arrow">→</div>
+        <div class="decision-action split">🟡 先做内层子组件，再组装</div>
+      </div>
+      <div class="decision-item">
+        <div class="decision-condition">内容动态 + 可做「壳 + Slot」</div>
+        <div class="decision-arrow">→</div>
+        <div class="decision-action split">🟡 AI 做壳，内容手动填充</div>
+      </div>
+      <div class="decision-item">
+        <div class="decision-condition">内容动态 + 无法抽象结构</div>
+        <div class="decision-arrow">→</div>
+        <div class="decision-action manual">🔴 手动创建</div>
+      </div>
+      <div class="decision-item">
+        <div class="decision-condition">强依赖交互 / 动画效果</div>
+        <div class="decision-arrow">→</div>
+        <div class="decision-action manual">🔴 手动创建 + 原型交互</div>
+      </div>
+      <div class="decision-item">
+        <div class="decision-condition">需要动效但可拆分静态状态</div>
+        <div class="decision-arrow">→</div>
+        <div class="decision-action split">🟡 做关键状态的静态变体</div>
+      </div>
+    </div>
+
+    <h3>📊 判断维度说明</h3>
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead>
+          <tr><th>判断维度</th><th>定义</th><th>示例</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>结构固定</td>
+            <td>组件的内部元素数量和排列方式不随内容变化</td>
+            <td>Button、Tag、Avatar</td>
+          </tr>
+          <tr>
+            <td>内容动态</td>
+            <td>组件内部元素会根据数据增减或重排</td>
+            <td>Table、Tree、Form</td>
+          </tr>
+          <tr>
+            <td>变体数量</td>
+            <td>Size × State × Type 等属性的排列组合总数</td>
+            <td>3 Size × 4 State × 2 Type = 24 变体</td>
+          </tr>
+          <tr>
+            <td>嵌套层级</td>
+            <td>组件内子组件的层级深度</td>
+            <td>Card &gt; Header &gt; Title &gt; Icon = 4 层</td>
+          </tr>
+          <tr>
+            <td>壳 + Slot</td>
+            <td>外层容器结构固定，内部留出可替换区域</td>
+            <td>Modal（壳）+ 自定义内容（Slot）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout green">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <div><strong>快速判断技巧：</strong>如果你能在 3 秒内画出组件的完整结构草图，说明它是「结构固定」的，适合用 AI 创建。如果需要想"这里放几个？那里怎么排？"，则是「内容动态」的。</div>
+    </div>
+  </div>
+</section>
+
+<!-- Ch15 优先级与路线图 -->
+<section class="chapter" id="ch15">
+  <div class="chapter-num">Chapter 15</div>
+  <h2 class="chapter-title">优先级推荐与实施路线图</h2>
+  <div class="prose">
+    <h3>优先级推荐</h3>
+
+    <h4>🥇 第一优先级 —— 投入产出比最高</h4>
+    <p>一次对话完成，直接可用。建议在组件库搭建的第一天完成。</p>
+    <p><strong>基础组件：</strong>Button, Link, Tag, Badge, Avatar, Divider<br>
+    <strong>反馈组件：</strong>Alert, Message, Notification, Result, Empty<br>
+    <strong>表单原子：</strong>Checkbox, Radio, Switch<br>
+    <strong>导航原子：</strong>Breadcrumb</p>
+    <div class="callout green">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div>这 14 个组件覆盖了中后台产品 <strong>60%</strong> 以上的常见界面元素。</div>
+    </div>
+
+    <h4>🥈 第二优先级 —— 需要多步骤，效果良好</h4>
+    <p>建议在第二天完成，每个组件可能需要 2-3 轮对话微调。</p>
+    <p><strong>表单组件：</strong>Input, Textarea, Select(Trigger), InputNumber<br>
+    <strong>导航组件：</strong>Tabs, Steps, Pagination<br>
+    <strong>展示组件：</strong>Progress, Tooltip, Popover, Statistic<br>
+    <strong>弹窗组件：</strong>Modal(壳), Drawer(壳)</p>
+    <p>加上第一批，累计覆盖 <strong>85%</strong> 的常见界面元素。</p>
+
+    <h4>🥉 第三优先级 —— 按项目需求选做</h4>
+    <p>复杂度较高，需要设计师深度参与组装。</p>
+    <p><strong>展示组件：</strong>Card(壳), Collapse, ListItem, TimelineItem<br>
+    <strong>表单组件：</strong>DatePicker(Trigger), TreeSelect(Trigger)<br>
+    <strong>数据组件：</strong>TableHeaderCell, TableBodyCell</p>
+
+    <h4>🔴 手动创建 —— AI 无法高效处理</h4>
+    <p>Table(完整), Tree, Transfer, Form(布局), Calendar, Carousel, Menu(完整)</p>
+
+    <hr>
+
+    <h3>实施路线图</h3>
+
+    <h4>Phase 1：基础设施准备</h4>
+    <p>在开始批量创建组件之前，先搭建好「地基」：</p>
+    <ol>
+      <li><strong>颜色体系</strong>：在 Figma 中定义 Variables — 品牌色、语义色、中性色阶、背景色</li>
+      <li><strong>字体层级</strong>：定义 Typography Styles — 标题体系(H1-H5)、正文体系、辅助文字</li>
+      <li><strong>图标组件集</strong>：创建或导入图标库，确认所有图标 Node ID，统一尺寸(16/20/24px)</li>
+      <li><strong>间距体系</strong>：确认间距 Token — 4/8/12/16/20/24/32/40/48px</li>
+    </ol>
+
+    <h4>Phase 2：批量创建核心组件</h4>
+    <p>按第一优先级列表执行，建议按「类别」分批：</p>
+    <ul>
+      <li><strong>批次 A：</strong>Button, Link, Tag, Badge, Avatar, Divider</li>
+      <li><strong>批次 B：</strong>Alert, Message, Notification, Result, Empty</li>
+      <li><strong>批次 C：</strong>Checkbox, Radio, Switch, Breadcrumb</li>
+    </ul>
+
+    <h4>Phase 3：扩展复合组件</h4>
+    <p>按第二优先级列表执行，注意拆分策略。</p>
+
+    <h4>Phase 4：项目定制组件</h4>
+    <p>根据具体项目的业务场景，决定第三优先级中哪些需要创建。</p>
+  </div>
+</section>
+
+<!-- Ch16 团队协作建议 -->
+<section class="chapter" id="ch16">
+  <div class="chapter-num">Chapter 16</div>
+  <h2 class="chapter-title">团队协作建议</h2>
+  <div class="prose">
+    <h3>给设计负责人的建议</h3>
+    <ul>
+      <li>在组件库规划阶段就确定「AI 自动化边界」，避免团队成员对 AI 能力有不切实际的期望</li>
+      <li>将 AI 生成的组件视为「初稿」，安排设计走查环节确保品牌一致性</li>
+      <li>建立组件质量标准清单（参见附录 A.2），让 AI 产出可被客观验证</li>
+    </ul>
+
+    <h3>给协作设计师的建议</h3>
+    <ul>
+      <li>了解 AI 生成组件的特点：结构精确但缺乏「设计感」，可能需要微调颜色饱和度、间距的视觉重量</li>
+      <li>在使用 AI 组件时，关注实际业务场景中的边界情况（超长文字、极端数据、空状态）</li>
+      <li>反馈常见的质量问题，帮助优化 Prompt 模板</li>
+    </ul>
+
+    <h3>给前端开发的建议</h3>
+    <ul>
+      <li>AI 生成的 Figma 组件遵循标准的 Auto Layout 规则，开发还原时可直接参考 Inspect 面板</li>
+      <li>组件的属性命名（hasIcon, isLoading 等）刻意与前端 Props 保持一致，便于开发对照</li>
+      <li>需要关注的是交互态（hover、focus、active）可能需要额外对齐</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ========================================== -->
+<!-- 附录 -->
+<!-- ========================================== -->
+
+<!-- A1 变体 vs 布尔属性 -->
+<section class="chapter" id="a1">
+  <div class="chapter-num">附录 A.1</div>
+  <h2 class="chapter-title">设计决策指南：变体 vs 布尔属性</h2>
+  <div class="prose">
+    <h3>何时使用变体属性</h3>
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>判断标准</th><th>示例</th></tr></thead>
+        <tbody>
+          <tr><td>切换后视觉形态有明显差异</td><td>Type: Primary / Secondary / Outline</td></tr>
+          <tr><td>切换后内部布局结构不同</td><td>Size: S（单行） / L（可换行）</td></tr>
+          <tr><td>需要在面板中快速预览不同形态</td><td>Status: Default / Hover / Active / Disabled</td></tr>
+          <tr><td>选项之间互斥，不能同时存在</td><td>Direction: Horizontal / Vertical</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>何时使用布尔属性</h3>
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>判断标准</th><th>示例</th></tr></thead>
+        <tbody>
+          <tr><td>控制某个元素的显示/隐藏</td><td>hasIcon: 是否显示前置图标</td></tr>
+          <tr><td>不影响其他元素的布局和样式</td><td>hasCloseButton: 是否显示关闭按钮</td></tr>
+          <tr><td>是一种附加能力，而非核心差异</td><td>hasHelperText: 是否显示辅助说明</td></tr>
+          <tr><td>使用时只需要一个开关</td><td>isLoading: 是否显示加载状态</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>混合使用的最佳实践</h3>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">属性架构示例</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>Button 组件属性架构：
+├── 变体属性（互斥选择）
+│   ├── Type: Primary / Secondary / Outline / Text / Link
+│   ├── Size: S(32px) / M(40px) / L(48px)
+│   └── Status: Default / Hover / Active / Focus / Disabled
+│
+└── 布尔属性（独立开关）
+    ├── hasLeadingIcon: 前置图标
+    ├── hasTrailingIcon: 后置图标
+    └── isLoading: 加载状态（显示 Spinner）</pre>
+    </div>
+    <blockquote>如果一个属性变化后，你需要「重新摆放」内部元素的位置或大小，那它应该是变体。如果只是某个元素的「出现或消失」，那它应该是布尔属性。</blockquote>
+  </div>
+</section>
+
+<!-- A2 质量检查清单 -->
+<section class="chapter" id="a2">
+  <div class="chapter-num">附录 A.2</div>
+  <h2 class="chapter-title">质量检查清单</h2>
+  <div class="prose">
+    <h3>创建组件前（设计规划阶段）</h3>
+    <ul>
+      <li>☐ 参考 Frame 已准备好，包含完整的视觉规格</li>
+      <li>☐ 可复用图标组件已确认 ID</li>
+      <li>☐ 变体属性结构已规划（画过属性矩阵图）</li>
+      <li>☐ 布尔属性已确定（列出可选元素清单）</li>
+      <li>☐ 命名规范已对齐团队约定</li>
+      <li>☐ 组件的使用场景和边界已明确</li>
+    </ul>
+
+    <h3>创建组件后（质量验证阶段）</h3>
+
+    <h4>视觉一致性</h4>
+    <ul>
+      <li>☐ 所有变体平铺展示，不重叠</li>
+      <li>☐ 尺寸与参考一致</li>
+      <li>☐ 间距（padding, gap）与参考一致</li>
+      <li>☐ 圆角与参考一致</li>
+      <li>☐ 颜色值精确匹配设计规范</li>
+    </ul>
+
+    <h4>功能完整性</h4>
+    <ul>
+      <li>☐ 布尔属性正确绑定到目标元素</li>
+      <li>☐ 切换布尔属性后布局不错乱</li>
+      <li>☐ 变体切换后内容不溢出</li>
+      <li>☐ 文本区域支持 Fill Container</li>
+    </ul>
+
+    <h4>可用性（给其他设计师使用）</h4>
+    <ul>
+      <li>☐ 属性命名清晰易懂（hasIcon 而非 p1）</li>
+      <li>☐ 默认变体是最常用的状态</li>
+      <li>☐ 组件集命名符合团队规范</li>
+      <li>☐ 组件放置在正确的 Section / Page 下</li>
+    </ul>
+
+    <h4>无障碍考虑</h4>
+    <ul>
+      <li>☐ 文字与背景的对比度满足 WCAG AA（4.5:1）</li>
+      <li>☐ Focus 状态有明确的视觉指示</li>
+      <li>☐ Disabled 状态视觉可辨识（不仅仅是灰色文字）</li>
+      <li>☐ 最小可点击区域 ≥ 44×44px（移动端组件）</li>
+    </ul>
+  </div>
+</section>
+
+<!-- A3 完整 Prompt 示例 -->
+<section class="chapter" id="a3">
+  <div class="chapter-num">附录 A.3</div>
+  <h2 class="chapter-title">完整 Prompt 示例</h2>
+  <div class="prose">
+    <p>以下是一个可直接复制使用的完整 Prompt，展示了所有最佳实践的综合运用：</p>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">完整 prompt — Notification 组件</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div>
+      <pre>在 Section "Section 2" 中，使用 Frame "Notification" 的样式，
+帮我创建 Notification 组件：
+
+变体属性：
+- Status: Error, Warning, Info, Success
+- HasTitle: true, false
+
+布尔属性：
+- Close: 控制关闭按钮的显示
+- Action: 控制底部操作链接的显示
+
+图标组件（每个 Status 对应不同图标）：
+- Success: 379:4542
+- Info: 379:4546
+- Warning: 379:4551
+- Error: 379:4544
+
+设计约束：
+- 宽度 400px
+- 内间距 16px
+- 图标与文字间距 12px
+- 标题 14px Semi Bold，正文 14px Regular
+- 关闭按钮 16x16px，固定右上角
+- 不同 Status 使用不同背景色和图标色
+
+要求：
+1. 参照 Notification Frame 的精确样式（padding, spacing, cornerRadius）
+2. 所有变体平铺展示，不重叠
+3. 正文区域 layoutSizingHorizontal = FILL
+4. 直接创建，不需确认
+5. 不需要 hover/focus 等交互状态</pre>
+    </div>
+  </div>
+</section>
+
+<!-- A4 设计师与 AI 分工 -->
+<section class="chapter" id="a4">
+  <div class="chapter-num">附录 A.4</div>
+  <h2 class="chapter-title">设计师与 AI 的最佳分工</h2>
+  <div class="prose">
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>交给 AI 的工作</th><th>留给设计师的工作</th></tr></thead>
+        <tbody>
+          <tr><td>结构搭建和属性绑定</td><td>设计决策和体验判断</td></tr>
+          <tr><td>变体批量生成</td><td>品牌差异化和视觉打磨</td></tr>
+          <tr><td>间距、圆角等数值精确复现</td><td>交互逻辑和状态流转设计</td></tr>
+          <tr><td>命名规范的统一执行</td><td>组件的使用场景定义</td></tr>
+          <tr><td>代码层面的重复劳动</td><td>设计评审和质量把关</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <blockquote><strong>核心理念：</strong>AI 是你的「组件工厂」，你是「设计总监」。把标准化的执行交给 AI，把需要创造力和判断力的工作留给自己。</blockquote>
+  </div>
+</section>
+
+<!-- A5 Token 消耗参考 -->
+<section class="chapter" id="a5">
+  <div class="chapter-num">附录 A.5</div>
+  <h2 class="chapter-title">Token 消耗参考</h2>
+  <div class="prose">
+    <div class="table-wrap">
+      <table class="comp-table">
+        <thead><tr><th>复杂度</th><th>示例组件</th><th>预估 Token</th><th>特点描述</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag easy">简单</span></td><td>Tag, Badge, Divider</td><td>800 - 1,200</td><td>变体少，结构扁平，一次对话完成</td></tr>
+          <tr><td><span class="tag easy">标准</span></td><td>Button, Alert, Input</td><td>1,500 - 2,500</td><td>变体适中，可能需要一次微调</td></tr>
+          <tr><td><span class="tag medium">复合</span></td><td>Steps, Select(拆分), Modal</td><td>2,500 - 4,000</td><td>需要分步骤完成或拆分子组件</td></tr>
+          <tr><td><span class="tag hard">复杂</span></td><td>Table(部分), Calendar</td><td>4,000+</td><td>Token 消耗高，需要评估性价比</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <blockquote><strong>经验法则：</strong>如果一个组件的变体总数超过 50 个，建议分 2-3 次对话完成，而不是试图在一次对话中塞进所有变体。</blockquote>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="footer">
+  教程版本 v2.0 · Claude + Lele · 更新日期 2025-02-05 · 基于 Arco Design 组件库结构分析
+</footer>
+
+</main>
+</div>
+
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+<!-- Back to Top -->
+<button class="back-to-top" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+</button>
+
+<script>
+// Progress bar
+window.addEventListener('scroll', () => {
+  const h = document.documentElement;
+  const pct = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100;
+  document.getElementById('progressBar').style.width = pct + '%';
+});
+
+// Back to top
+window.addEventListener('scroll', () => {
+  document.getElementById('backToTop').classList.toggle('show', window.scrollY > 600);
+});
+
+// Sidebar active tracking
+const chapters = document.querySelectorAll('.chapter, .doc-header');
+const sidebarLinks = document.querySelectorAll('.sidebar-link');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const id = entry.target.id;
+      sidebarLinks.forEach(link => {
+        link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+      });
+    }
+  });
+}, { rootMargin: '-80px 0px -70% 0px' });
+chapters.forEach(ch => observer.observe(ch));
+
+// Mobile sidebar
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  const overlay = document.getElementById('sidebarOverlay');
+  if (overlay) overlay.classList.toggle('open');
+}
+
+// FAQ accordion
+function toggleFaq(el) {
+  el.closest('.faq-item').classList.toggle('open');
+}
+
+// Tab switch
+function switchTab(group, idx) {
+  document.querySelectorAll('[data-tab-group="'+group+'"] .tab-btn').forEach((b,i) => b.classList.toggle('active', i===idx));
+  document.querySelectorAll('[data-panel-group="'+group+'"]').forEach((p,i) => p.classList.toggle('active', i===idx));
+}
+
+// Copy code
+function copyCode(btn) {
+  const pre = btn.closest('.code-block').querySelector('pre');
+  navigator.clipboard.writeText(pre.textContent).then(() => {
+    btn.textContent = '已复制 ✓';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '复制'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+</script>
+</body>
+</html>
